@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>你画我猜随机词卡</title>
+  <style>
+    :root {
+      --bg: #f7f3ea;
+      --card: #fffaf0;
+      --ink: #26221c;
+      --muted: #786f63;
+      --line: #ddd0bd;
+      --accent: #d86c43;
+      --accent-dark: #b9502c;
+      --soft: #f0e3d1;
+      --green: #597d56;
+      --red: #aa4a44;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(216,108,67,0.18), transparent 35%),
+        radial-gradient(circle at bottom right, rgba(89,125,86,0.16), transparent 30%),
+        var(--bg);
+      display: flex;
+      justify-content: center;
+      padding: 28px 16px;
+    }
+
+    .app {
+      width: min(1080px, 100%);
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    header {
+      grid-column: 1 / -1;
+      background: rgba(255, 250, 240, 0.86);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 22px 24px;
+      box-shadow: 0 18px 50px rgba(92, 67, 43, 0.13);
+      backdrop-filter: blur(10px);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 4vw, 44px);
+      letter-spacing: 0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    .panel {
+      background: rgba(255, 250, 240, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 18px 50px rgba(92, 67, 43, 0.13);
+    }
+
+    .word-card {
+      min-height: 380px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .word-card::before {
+      content: "";
+      position: absolute;
+      inset: 18px;
+      border: 2px dashed rgba(216,108,67,0.28);
+      border-radius: 20px;
+      pointer-events: none;
+    }
+
+    .badge-row {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      z-index: 1;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--muted);
+      font-size: 14px;
+      border: 1px solid var(--line);
+    }
+
+    .word {
+      font-size: clamp(58px, 11vw, 118px);
+      font-weight: 850;
+      letter-spacing: 0.04em;
+      line-height: 1.05;
+      margin: 18px 0;
+      z-index: 1;
+      word-break: keep-all;
+    }
+
+    .hint {
+      min-height: 28px;
+      font-size: 17px;
+      color: var(--muted);
+      z-index: 1;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    button, select, input {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      border-radius: 16px;
+      padding: 14px 16px;
+      color: white;
+      background: var(--accent);
+      cursor: pointer;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(216,108,67,0.22);
+      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--accent-dark);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.secondary {
+      background: #6f6253;
+      box-shadow: none;
+    }
+
+    button.secondary:hover {
+      background: #5c5044;
+    }
+
+    button.green {
+      background: var(--green);
+      box-shadow: none;
+    }
+
+    button.red {
+      background: var(--red);
+      box-shadow: none;
+    }
+
+    .settings {
+      display: grid;
+      gap: 14px;
+    }
+
+    .field {
+      display: grid;
+      gap: 8px;
+    }
+
+    label {
+      font-weight: 700;
+      font-size: 14px;
+      color: #3b352d;
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #fffdf8;
+      color: var(--ink);
+      border-radius: 14px;
+      padding: 12px 13px;
+      outline: none;
+    }
+
+    select:focus, input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(216,108,67,0.13);
+    }
+
+    .timer-box {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 18px;
+      background: #fffdf8;
+      border: 1px solid var(--line);
+      text-align: center;
+    }
+
+    .timer {
+      font-size: 48px;
+      font-weight: 850;
+      line-height: 1;
+      margin: 8px 0 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .stat {
+      background: #fffdf8;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 24px;
+      margin-bottom: 3px;
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .history {
+      grid-column: 1 / -1;
+    }
+
+    .history-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .history h2, .side h2 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-height: 180px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .chip {
+      border: 1px solid var(--line);
+      background: #fffdf8;
+      border-radius: 999px;
+      padding: 8px 11px;
+      font-size: 14px;
+      color: #3d352e;
+    }
+
+    .empty {
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .small {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .custom-area {
+      display: grid;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    textarea {
+      min-height: 92px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      background: #fffdf8;
+      border-radius: 14px;
+      padding: 12px;
+      font: inherit;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(216,108,67,0.13);
+    }
+
+    @media (max-width: 860px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .history {
+        grid-column: auto;
+      }
+
+      .controls {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 520px) {
+      body {
+        padding: 14px;
+      }
+
+      header, .panel {
+        border-radius: 20px;
+        padding: 16px;
+      }
+
+      .word-card {
+        min-height: 330px;
+      }
+
+      .timer-buttons, .stats {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>你画我猜随机词卡</h1>
+      <p class="subtitle">选择分类和难度后点击抽取。题库共 520 个词，覆盖人物、动物、食物、地点、物品、动作、自然、职业、影视娱乐、抽象概念、成语短语、校园、城市、医疗、艺术和剧情场景等，适合聚会、课堂活动和小组破冰。</p>
+    </header>
+
+    <section class="panel word-card">
+      <div class="badge-row">
+        <span class="badge" id="categoryBadge">分类：全部</span>
+        <span class="badge" id="difficultyBadge">难度：全部</span>
+      </div>
+      <div class="word" id="wordDisplay">准备开始</div>
+      <div class="hint" id="hintDisplay">点击下方按钮抽取第一个词卡</div>
+      <div class="controls">
+        <button id="drawBtn">随机抽取</button>
+        <button class="secondary" id="skipBtn">跳过并再抽</button>
+      </div>
+    </section>
+
+    <aside class="panel side">
+      <h2>设置</h2>
+      <div class="settings">
+        <div class="field">
+          <label for="categorySelect">分类</label>
+          <select id="categorySelect">
+            <option value="全部">全部分类</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="difficultySelect">难度</label>
+          <select id="difficultySelect">
+            <option value="全部">全部难度</option>
+            <option value="简单">简单</option>
+            <option value="中等">中等</option>
+            <option value="困难">困难</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="modeSelect">抽取模式</label>
+          <select id="modeSelect">
+            <option value="noRepeat">本轮不重复</option>
+            <option value="repeat">允许重复</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="timer-box">
+        <label for="secondsInput">计时器秒数</label>
+        <input id="secondsInput" type="number" min="10" max="600" step="5" value="60" />
+        <div class="timer" id="timerDisplay">60</div>
+        <div class="timer-buttons">
+          <button class="green" id="startTimerBtn">开始</button>
+          <button class="secondary" id="pauseTimerBtn">暂停</button>
+          <button class="red" id="resetTimerBtn">重置</button>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <strong id="totalCount">0</strong>
+          <span>可抽词数</span>
+        </div>
+        <div class="stat">
+          <strong id="drawnCount">0</strong>
+          <span>已抽</span>
+        </div>
+        <div class="stat">
+          <strong id="leftCount">0</strong>
+          <span>剩余</span>
+        </div>
+      </div>
+
+      <div class="custom-area">
+        <label for="customWords">临时加入自定义词，用逗号、顿号或换行分隔</label>
+        <textarea id="customWords" placeholder="例如：月球漫步、火锅、魔法师"></textarea>
+        <button class="secondary" id="addCustomBtn">加入自定义词</button>
+        <p class="small">自定义词会加入“自定义”分类，刷新页面后不会保存。</p>
+      </div>
+    </aside>
+
+    <section class="panel history">
+      <div class="history-head">
+        <h2>已抽记录</h2>
+        <button class="secondary" id="resetBtn">清空本轮记录</button>
+      </div>
+      <div class="chips" id="historyList">
+        <p class="empty">还没有抽取记录。</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const baseWords = [
+      // 动物
+      ["猫", "动物", "简单"], ["狗", "动物", "简单"], ["兔子", "动物", "简单"], ["大象", "动物", "简单"], ["长颈鹿", "动物", "简单"],
+      ["熊猫", "动物", "简单"], ["老虎", "动物", "简单"], ["狮子", "动物", "简单"], ["企鹅", "动物", "简单"], ["海豚", "动物", "简单"],
+      ["章鱼", "动物", "中等"], ["袋鼠", "动物", "中等"], ["考拉", "动物", "中等"], ["骆驼", "动物", "中等"], ["刺猬", "动物", "中等"],
+      ["孔雀开屏", "动物", "中等"], ["变色龙", "动物", "困难"], ["独角兽", "动物", "中等"], ["美人鱼", "动物", "困难"], ["恐龙化石", "动物", "困难"],
+
+      // 食物
+      ["火锅", "食物", "简单"], ["饺子", "食物", "简单"], ["包子", "食物", "简单"], ["面条", "食物", "简单"], ["米饭", "食物", "简单"],
+      ["汉堡", "食物", "简单"], ["披萨", "食物", "简单"], ["冰淇淋", "食物", "简单"], ["蛋糕", "食物", "简单"], ["奶茶", "食物", "简单"],
+      ["寿司", "食物", "中等"], ["麻辣烫", "食物", "中等"], ["烤鸭", "食物", "中等"], ["螺蛳粉", "食物", "中等"], ["榴莲", "食物", "中等"],
+      ["棉花糖", "食物", "中等"], ["糖葫芦", "食物", "中等"], ["臭豆腐", "食物", "困难"], ["佛跳墙", "食物", "困难"], ["满汉全席", "食物", "困难"],
+
+      // 物品
+      ["雨伞", "物品", "简单"], ["手机", "物品", "简单"], ["电脑", "物品", "简单"], ["眼镜", "物品", "简单"], ["书包", "物品", "简单"],
+      ["钥匙", "物品", "简单"], ["手表", "物品", "简单"], ["耳机", "物品", "简单"], ["镜子", "物品", "简单"], ["蜡烛", "物品", "简单"],
+      ["望远镜", "物品", "中等"], ["指南针", "物品", "中等"], ["显微镜", "物品", "中等"], ["灭火器", "物品", "中等"], ["洗衣机", "物品", "中等"],
+      ["自动售货机", "物品", "困难"], ["保险箱", "物品", "困难"], ["留声机", "物品", "困难"], ["无人机", "物品", "中等"], ["胶片相机", "物品", "困难"],
+
+      // 地点
+      ["学校", "地点", "简单"], ["医院", "地点", "简单"], ["超市", "地点", "简单"], ["电影院", "地点", "简单"], ["游乐园", "地点", "简单"],
+      ["机场", "地点", "简单"], ["火车站", "地点", "简单"], ["海边", "地点", "简单"], ["森林", "地点", "简单"], ["图书馆", "地点", "简单"],
+      ["博物馆", "地点", "中等"], ["动物园", "地点", "中等"], ["天文馆", "地点", "中等"], ["赛车场", "地点", "中等"], ["水族馆", "地点", "中等"],
+      ["金字塔", "地点", "困难"], ["长城", "地点", "中等"], ["南极", "地点", "困难"], ["火山口", "地点", "困难"], ["太空站", "地点", "困难"],
+
+      // 人物与职业
+      ["医生", "人物职业", "简单"], ["老师", "人物职业", "简单"], ["警察", "人物职业", "简单"], ["厨师", "人物职业", "简单"], ["司机", "人物职业", "简单"],
+      ["消防员", "人物职业", "简单"], ["画家", "人物职业", "简单"], ["歌手", "人物职业", "简单"], ["演员", "人物职业", "简单"], ["运动员", "人物职业", "简单"],
+      ["宇航员", "人物职业", "中等"], ["魔术师", "人物职业", "中等"], ["侦探", "人物职业", "中等"], ["考古学家", "人物职业", "困难"], ["指挥家", "人物职业", "中等"],
+      ["裁判", "人物职业", "中等"], ["潜水员", "人物职业", "中等"], ["快递员", "人物职业", "简单"], ["程序员", "人物职业", "中等"], ["心理咨询师", "人物职业", "困难"],
+
+      // 动作
+      ["跑步", "动作", "简单"], ["跳舞", "动作", "简单"], ["唱歌", "动作", "简单"], ["睡觉", "动作", "简单"], ["拍照", "动作", "简单"],
+      ["游泳", "动作", "简单"], ["骑自行车", "动作", "简单"], ["打篮球", "动作", "简单"], ["刷牙", "动作", "简单"], ["做饭", "动作", "简单"],
+      ["打喷嚏", "动作", "中等"], ["放风筝", "动作", "中等"], ["钓鱼", "动作", "中等"], ["滑雪", "动作", "中等"], ["打太极", "动作", "中等"],
+      ["走钢丝", "动作", "困难"], ["倒立", "动作", "中等"], ["拔河", "动作", "中等"], ["跳伞", "动作", "困难"], ["月球漫步", "动作", "困难"],
+
+      // 自然与天气
+      ["太阳", "自然天气", "简单"], ["月亮", "自然天气", "简单"], ["星星", "自然天气", "简单"], ["云", "自然天气", "简单"], ["彩虹", "自然天气", "简单"],
+      ["下雨", "自然天气", "简单"], ["下雪", "自然天气", "简单"], ["打雷", "自然天气", "简单"], ["大风", "自然天气", "简单"], ["海浪", "自然天气", "简单"],
+      ["沙尘暴", "自然天气", "中等"], ["龙卷风", "自然天气", "中等"], ["火山爆发", "自然天气", "中等"], ["地震", "自然天气", "中等"], ["极光", "自然天气", "困难"],
+      ["流星雨", "自然天气", "困难"], ["日食", "自然天气", "困难"], ["潮汐", "自然天气", "困难"], ["冰川", "自然天气", "中等"], ["珊瑚礁", "自然天气", "困难"],
+
+      // 交通工具
+      ["汽车", "交通工具", "简单"], ["公交车", "交通工具", "简单"], ["火车", "交通工具", "简单"], ["飞机", "交通工具", "简单"], ["轮船", "交通工具", "简单"],
+      ["自行车", "交通工具", "简单"], ["摩托车", "交通工具", "简单"], ["出租车", "交通工具", "简单"], ["救护车", "交通工具", "简单"], ["警车", "交通工具", "简单"],
+      ["热气球", "交通工具", "中等"], ["潜水艇", "交通工具", "中等"], ["火箭", "交通工具", "中等"], ["电梯", "交通工具", "中等"], ["缆车", "交通工具", "中等"],
+      ["宇宙飞船", "交通工具", "困难"], ["磁悬浮列车", "交通工具", "困难"], ["滑板车", "交通工具", "中等"], ["三轮车", "交通工具", "中等"], ["雪橇", "交通工具", "困难"],
+
+      // 运动
+      ["足球", "运动", "简单"], ["篮球", "运动", "简单"], ["乒乓球", "运动", "简单"], ["羽毛球", "运动", "简单"], ["网球", "运动", "简单"],
+      ["棒球", "运动", "简单"], ["跑步比赛", "运动", "简单"], ["游泳比赛", "运动", "简单"], ["拳击", "运动", "中等"], ["举重", "运动", "中等"],
+      ["击剑", "运动", "中等"], ["射箭", "运动", "中等"], ["花样滑冰", "运动", "困难"], ["冲浪", "运动", "中等"], ["攀岩", "运动", "中等"],
+      ["跳高", "运动", "中等"], ["马拉松", "运动", "中等"], ["冰壶", "运动", "困难"], ["橄榄球", "运动", "困难"], ["体操平衡木", "运动", "困难"],
+
+      // 影视娱乐与文化
+      ["孙悟空", "影视娱乐", "简单"], ["白雪公主", "影视娱乐", "简单"], ["灰姑娘", "影视娱乐", "简单"], ["奥特曼", "影视娱乐", "简单"], ["蜘蛛侠", "影视娱乐", "简单"],
+      ["钢铁侠", "影视娱乐", "简单"], ["哈利波特", "影视娱乐", "简单"], ["哆啦A梦", "影视娱乐", "简单"], ["皮卡丘", "影视娱乐", "简单"], ["米老鼠", "影视娱乐", "简单"],
+      ["葫芦娃", "影视娱乐", "中等"], ["福尔摩斯", "影视娱乐", "中等"], ["吸血鬼", "影视娱乐", "中等"], ["僵尸", "影视娱乐", "中等"], ["狼人", "影视娱乐", "中等"],
+      ["变形金刚", "影视娱乐", "困难"], ["时间旅行者", "影视娱乐", "困难"], ["超级英雄", "影视娱乐", "中等"], ["反派登场", "影视娱乐", "困难"], ["童话城堡", "影视娱乐", "中等"],
+
+      // 节日与活动
+      ["春节", "节日活动", "简单"], ["中秋节", "节日活动", "简单"], ["端午节", "节日活动", "简单"], ["生日派对", "节日活动", "简单"], ["婚礼", "节日活动", "简单"],
+      ["毕业典礼", "节日活动", "中等"], ["演唱会", "节日活动", "中等"], ["运动会", "节日活动", "简单"], ["化装舞会", "节日活动", "中等"], ["跨年倒计时", "节日活动", "中等"],
+      ["万圣节", "节日活动", "中等"], ["圣诞老人", "节日活动", "简单"], ["放鞭炮", "节日活动", "中等"], ["包粽子", "节日活动", "中等"], ["赏月", "节日活动", "中等"],
+      ["舞狮", "节日活动", "困难"], ["庙会", "节日活动", "困难"], ["颁奖典礼", "节日活动", "困难"], ["露营", "节日活动", "中等"], ["野餐", "节日活动", "简单"],
+
+      // 抽象概念
+      ["快乐", "抽象概念", "简单"], ["伤心", "抽象概念", "简单"], ["生气", "抽象概念", "简单"], ["害怕", "抽象概念", "简单"], ["惊喜", "抽象概念", "简单"],
+      ["尴尬", "抽象概念", "中等"], ["孤独", "抽象概念", "中等"], ["胜利", "抽象概念", "中等"], ["失败", "抽象概念", "中等"], ["友谊", "抽象概念", "中等"],
+      ["自由", "抽象概念", "困难"], ["时间", "抽象概念", "困难"], ["记忆", "抽象概念", "困难"], ["梦想", "抽象概念", "中等"], ["压力", "抽象概念", "困难"],
+      ["机会", "抽象概念", "困难"], ["秘密", "抽象概念", "中等"], ["好运", "抽象概念", "中等"], ["误会", "抽象概念", "困难"], ["灵感", "抽象概念", "困难"],
+
+      // 成语短语
+      ["画蛇添足", "成语短语", "困难"], ["守株待兔", "成语短语", "中等"], ["掩耳盗铃", "成语短语", "中等"], ["井底之蛙", "成语短语", "中等"], ["亡羊补牢", "成语短语", "困难"],
+      ["对牛弹琴", "成语短语", "中等"], ["狐假虎威", "成语短语", "中等"], ["盲人摸象", "成语短语", "困难"], ["鸡飞狗跳", "成语短语", "中等"], ["一箭双雕", "成语短语", "困难"],
+      ["火上浇油", "成语短语", "中等"], ["纸上谈兵", "成语短语", "困难"], ["坐井观天", "成语短语", "中等"], ["刻舟求剑", "成语短语", "困难"], ["鹤立鸡群", "成语短语", "困难"],
+      ["杯弓蛇影", "成语短语", "困难"], ["指鹿为马", "成语短语", "困难"], ["雪中送炭", "成语短语", "困难"], ["水落石出", "成语短语", "困难"], ["走马观花", "成语短语", "困难"],
+
+      // 家庭与生活
+      ["洗碗", "家庭生活", "简单"], ["扫地", "家庭生活", "简单"], ["拖地", "家庭生活", "简单"], ["遛狗", "家庭生活", "简单"], ["浇花", "家庭生活", "简单"],
+      ["看电视", "家庭生活", "简单"], ["打电话", "家庭生活", "简单"], ["网购", "家庭生活", "中等"], ["搬家", "家庭生活", "中等"], ["熬夜", "家庭生活", "中等"],
+      ["闹钟响了", "家庭生活", "中等"], ["找钥匙", "家庭生活", "中等"], ["排队付款", "家庭生活", "中等"], ["快递丢了", "家庭生活", "困难"], ["赶作业", "家庭生活", "中等"],
+      ["抢红包", "家庭生活", "中等"], ["做噩梦", "家庭生活", "困难"], ["赖床", "家庭生活", "中等"], ["修水管", "家庭生活", "困难"], ["忘带伞", "家庭生活", "中等"],
+
+      // 科技与网络
+      ["机器人", "科技网络", "简单"], ["二维码", "科技网络", "中等"], ["直播", "科技网络", "中等"], ["自拍", "科技网络", "简单"], ["表情包", "科技网络", "中等"],
+      ["外卖软件", "科技网络", "中等"], ["视频会议", "科技网络", "中等"], ["网速太慢", "科技网络", "困难"], ["手机没电", "科技网络", "中等"], ["密码错误", "科技网络", "困难"],
+      ["人工智能", "科技网络", "困难"], ["虚拟现实", "科技网络", "困难"], ["电子支付", "科技网络", "中等"], ["导航迷路", "科技网络", "困难"], ["蓝牙耳机", "科技网络", "中等"],
+      ["云存储", "科技网络", "困难"], ["弹幕", "科技网络", "中等"], ["无人驾驶", "科技网络", "困难"], ["网络诈骗", "科技网络", "困难"], ["游戏手柄", "科技网络", "中等"],
+      // 扩展题库：城市与建筑
+      ["桥", "城市建筑", "简单"], ["房子", "城市建筑", "简单"], ["公园", "城市建筑", "简单"], ["商场", "城市建筑", "简单"], ["电梯间", "城市建筑", "中等"],
+      ["停车场", "城市建筑", "中等"], ["十字路口", "城市建筑", "中等"], ["斑马线", "城市建筑", "简单"], ["高楼大厦", "城市建筑", "中等"], ["地下通道", "城市建筑", "困难"],
+      ["旋转门", "城市建筑", "中等"], ["钟楼", "城市建筑", "中等"], ["喷泉", "城市建筑", "简单"], ["屋顶花园", "城市建筑", "困难"], ["施工现场", "城市建筑", "困难"],
+      ["摩天轮", "城市建筑", "中等"], ["地铁站", "城市建筑", "简单"], ["红绿灯", "城市建筑", "简单"], ["天桥", "城市建筑", "中等"], ["小巷", "城市建筑", "中等"],
+
+      // 扩展题库：校园与学习
+      ["黑板", "校园学习", "简单"], ["课桌", "校园学习", "简单"], ["粉笔", "校园学习", "简单"], ["试卷", "校园学习", "简单"], ["铅笔盒", "校园学习", "简单"],
+      ["考试", "校园学习", "中等"], ["举手发言", "校园学习", "中等"], ["迟到", "校园学习", "中等"], ["小组讨论", "校园学习", "中等"], ["毕业论文", "校园学习", "困难"],
+      ["图书证", "校园学习", "中等"], ["实验室", "校园学习", "中等"], ["显微镜观察", "校园学习", "困难"], ["背单词", "校园学习", "中等"], ["交作业", "校园学习", "中等"],
+      ["课堂打瞌睡", "校园学习", "困难"], ["课间休息", "校园学习", "中等"], ["开卷考试", "校园学习", "困难"], ["校园广播", "校园学习", "困难"], ["社团招新", "校园学习", "困难"],
+
+      // 扩展题库：身体与表情
+      ["眼睛", "身体表情", "简单"], ["鼻子", "身体表情", "简单"], ["耳朵", "身体表情", "简单"], ["手掌", "身体表情", "简单"], ["脚印", "身体表情", "简单"],
+      ["皱眉", "身体表情", "中等"], ["眨眼", "身体表情", "中等"], ["吐舌头", "身体表情", "中等"], ["流眼泪", "身体表情", "简单"], ["流鼻血", "身体表情", "中等"],
+      ["打哈欠", "身体表情", "中等"], ["鼓掌", "身体表情", "简单"], ["握手", "身体表情", "简单"], ["剪刀手", "身体表情", "简单"], ["捂脸", "身体表情", "中等"],
+      ["翻白眼", "身体表情", "困难"], ["心跳加速", "身体表情", "困难"], ["脸红", "身体表情", "中等"], ["跷二郎腿", "身体表情", "困难"], ["竖大拇指", "身体表情", "中等"],
+
+      // 扩展题库：服饰配件
+      ["帽子", "服饰配件", "简单"], ["围巾", "服饰配件", "简单"], ["手套", "服饰配件", "简单"], ["裙子", "服饰配件", "简单"], ["运动鞋", "服饰配件", "简单"],
+      ["西装", "服饰配件", "中等"], ["婚纱", "服饰配件", "中等"], ["校服", "服饰配件", "简单"], ["雨靴", "服饰配件", "中等"], ["墨镜", "服饰配件", "简单"],
+      ["领带", "服饰配件", "简单"], ["项链", "服饰配件", "简单"], ["戒指", "服饰配件", "简单"], ["王冠", "服饰配件", "中等"], ["假发", "服饰配件", "中等"],
+      ["睡衣", "服饰配件", "简单"], ["围裙", "服饰配件", "中等"], ["耳环", "服饰配件", "中等"], ["口罩", "服饰配件", "简单"], ["披风", "服饰配件", "困难"],
+
+      // 扩展题库：音乐与艺术
+      ["钢琴", "音乐艺术", "简单"], ["吉他", "音乐艺术", "简单"], ["小提琴", "音乐艺术", "中等"], ["鼓", "音乐艺术", "简单"], ["麦克风", "音乐艺术", "简单"],
+      ["音符", "音乐艺术", "简单"], ["画板", "音乐艺术", "中等"], ["调色盘", "音乐艺术", "中等"], ["雕塑", "音乐艺术", "中等"], ["芭蕾舞", "音乐艺术", "困难"],
+      ["街头涂鸦", "音乐艺术", "困难"], ["合唱团", "音乐艺术", "困难"], ["乐队排练", "音乐艺术", "困难"], ["水彩画", "音乐艺术", "中等"], ["京剧脸谱", "音乐艺术", "困难"],
+      ["摄影展", "音乐艺术", "困难"], ["魔术表演", "音乐艺术", "中等"], ["舞台灯光", "音乐艺术", "困难"], ["手影戏", "音乐艺术", "困难"], ["木偶戏", "音乐艺术", "困难"],
+
+      // 扩展题库：医疗与健康
+      ["体温计", "医疗健康", "简单"], ["创可贴", "医疗健康", "简单"], ["药片", "医疗健康", "简单"], ["针筒", "医疗健康", "中等"], ["听诊器", "医疗健康", "中等"],
+      ["轮椅", "医疗健康", "中等"], ["救护车担架", "医疗健康", "困难"], ["打点滴", "医疗健康", "中等"], ["验血", "医疗健康", "困难"], ["牙医", "医疗健康", "中等"],
+      ["拔牙", "医疗健康", "困难"], ["感冒", "医疗健康", "中等"], ["发烧", "医疗健康", "简单"], ["咳嗽", "医疗健康", "简单"], ["打石膏", "医疗健康", "困难"],
+      ["健身房", "医疗健康", "中等"], ["瑜伽垫", "医疗健康", "中等"], ["跑步机", "医疗健康", "中等"], ["称体重", "医疗健康", "中等"], ["深呼吸", "医疗健康", "困难"],
+
+      // 扩展题库：游戏与玩具
+      ["积木", "游戏玩具", "简单"], ["玩具熊", "游戏玩具", "简单"], ["扑克牌", "游戏玩具", "中等"], ["骰子", "游戏玩具", "简单"], ["拼图", "游戏玩具", "中等"],
+      ["遥控车", "游戏玩具", "中等"], ["跷跷板", "游戏玩具", "中等"], ["滑梯", "游戏玩具", "简单"], ["秋千", "游戏玩具", "简单"], ["泡泡机", "游戏玩具", "中等"],
+      ["抓娃娃机", "游戏玩具", "困难"], ["迷宫", "游戏玩具", "中等"], ["飞行棋", "游戏玩具", "困难"], ["象棋", "游戏玩具", "中等"], ["跳房子", "游戏玩具", "困难"],
+      ["捉迷藏", "游戏玩具", "中等"], ["剪刀石头布", "游戏玩具", "困难"], ["桌游", "游戏玩具", "中等"], ["打游戏", "游戏玩具", "中等"], ["通关失败", "游戏玩具", "困难"],
+
+      // 扩展题库：剧情场景
+      ["迷路", "剧情场景", "中等"], ["吵架", "剧情场景", "中等"], ["和好", "剧情场景", "困难"], ["求婚", "剧情场景", "中等"], ["偷吃零食", "剧情场景", "中等"],
+      ["被雨淋湿", "剧情场景", "中等"], ["错过公交", "剧情场景", "困难"], ["手机掉水里", "剧情场景", "困难"], ["突然停电", "剧情场景", "困难"], ["门打不开", "剧情场景", "中等"],
+      ["电梯故障", "剧情场景", "困难"], ["迷路问路", "剧情场景", "困难"], ["排队插队", "剧情场景", "困难"], ["收到礼物", "剧情场景", "中等"], ["忘记生日", "剧情场景", "困难"],
+      ["偷偷哭泣", "剧情场景", "困难"], ["考试作弊", "剧情场景", "困难"], ["中奖", "剧情场景", "中等"], ["搬不动箱子", "剧情场景", "困难"], ["发现秘密", "剧情场景", "困难"],
+
+      // 扩展题库：更难抽象与组合词
+      ["平行宇宙", "抽象概念", "困难"], ["命运", "抽象概念", "困难"], ["怀旧", "抽象概念", "困难"], ["责任", "抽象概念", "困难"], ["公平", "抽象概念", "困难"],
+      ["嫉妒", "抽象概念", "困难"], ["勇气", "抽象概念", "中等"], ["信任", "抽象概念", "困难"], ["谎言", "抽象概念", "中等"], ["选择困难症", "抽象概念", "困难"],
+      ["拖延症", "抽象概念", "困难"], ["社交恐惧", "抽象概念", "困难"], ["灵魂出窍", "抽象概念", "困难"], ["一见钟情", "抽象概念", "困难"], ["心有灵犀", "抽象概念", "困难"],
+      ["时间暂停", "抽象概念", "困难"], ["梦中梦", "抽象概念", "困难"], ["黑洞", "自然天气", "困难"], ["蝴蝶效应", "抽象概念", "困难"], ["人生岔路口", "抽象概念", "困难"],
+
+      // 扩展题库：更多动植物
+      ["鲸鱼", "动物", "中等"], ["海马", "动物", "中等"], ["水母", "动物", "中等"], ["螃蟹", "动物", "简单"], ["乌龟", "动物", "简单"],
+      ["鹦鹉", "动物", "中等"], ["猫头鹰", "动物", "中等"], ["松鼠", "动物", "中等"], ["蜗牛", "动物", "中等"], ["蚂蚁搬家", "动物", "困难"],
+      ["仙人掌", "自然天气", "中等"], ["向日葵", "自然天气", "简单"], ["蘑菇", "自然天气", "简单"], ["竹子", "自然天气", "中等"], ["玫瑰花", "自然天气", "简单"],
+      ["捕蝇草", "自然天气", "困难"], ["蒲公英", "自然天气", "中等"], ["荷花", "自然天气", "中等"], ["落叶", "自然天气", "中等"], ["树屋", "自然天气", "困难"],
+
+      // 扩展题库：更多食物饮品
+      ["咖啡", "食物", "简单"], ["牛奶", "食物", "简单"], ["橙汁", "食物", "简单"], ["可乐", "食物", "简单"], ["薯条", "食物", "简单"],
+      ["爆米花", "食物", "简单"], ["方便面", "食物", "简单"], ["三明治", "食物", "中等"], ["牛排", "食物", "中等"], ["沙拉", "食物", "中等"],
+      ["烤红薯", "食物", "中等"], ["麻婆豆腐", "食物", "困难"], ["小笼包", "食物", "中等"], ["煎饼果子", "食物", "困难"], ["芝士蛋糕", "食物", "中等"],
+      ["珍珠奶茶", "食物", "中等"], ["芒果布丁", "食物", "中等"], ["辣椒炒肉", "食物", "困难"], ["炸鸡", "食物", "简单"], ["火锅蘸料", "食物", "困难"]
+    ];
+
+    let words = baseWords.map(([text, category, difficulty]) => ({ text, category, difficulty }));
+    let drawn = [];
+    let currentPool = [];
+    let timer = null;
+    let timeLeft = 60;
+
+    const wordDisplay = document.getElementById("wordDisplay");
+    const hintDisplay = document.getElementById("hintDisplay");
+    const categoryBadge = document.getElementById("categoryBadge");
+    const difficultyBadge = document.getElementById("difficultyBadge");
+    const categorySelect = document.getElementById("categorySelect");
+    const difficultySelect = document.getElementById("difficultySelect");
+    const modeSelect = document.getElementById("modeSelect");
+    const historyList = document.getElementById("historyList");
+    const totalCount = document.getElementById("totalCount");
+    const drawnCount = document.getElementById("drawnCount");
+    const leftCount = document.getElementById("leftCount");
+    const secondsInput = document.getElementById("secondsInput");
+    const timerDisplay = document.getElementById("timerDisplay");
+    const customWords = document.getElementById("customWords");
+
+    function initCategories() {
+      const categories = [...new Set(words.map(w => w.category))].sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
+      const oldValue = categorySelect.value || "全部";
+      categorySelect.innerHTML = '<option value="全部">全部分类</option>';
+      categories.forEach(cat => {
+        const option = document.createElement("option");
+        option.value = cat;
+        option.textContent = cat;
+        categorySelect.appendChild(option);
+      });
+      if ([...categorySelect.options].some(o => o.value === oldValue)) {
+        categorySelect.value = oldValue;
+      }
+    }
+
+    function getFilteredWords() {
+      const category = categorySelect.value;
+      const difficulty = difficultySelect.value;
+      return words.filter(w => {
+        const categoryOk = category === "全部" || w.category === category;
+        const difficultyOk = difficulty === "全部" || w.difficulty === difficulty;
+        return categoryOk && difficultyOk;
+      });
+    }
+
+    function refreshPool() {
+      const filtered = getFilteredWords();
+      if (modeSelect.value === "repeat") {
+        currentPool = [...filtered];
+      } else {
+        const drawnKeys = new Set(drawn.map(w => `${w.text}|${w.category}|${w.difficulty}`));
+        currentPool = filtered.filter(w => !drawnKeys.has(`${w.text}|${w.category}|${w.difficulty}`));
+      }
+      totalCount.textContent = filtered.length;
+      drawnCount.textContent = drawn.length;
+      leftCount.textContent = currentPool.length;
+      categoryBadge.textContent = `分类：${categorySelect.value}`;
+      difficultyBadge.textContent = `难度：${difficultySelect.value}`;
+    }
+
+    function drawWord() {
+      refreshPool();
+
+      if (currentPool.length === 0) {
+        wordDisplay.textContent = "抽完了";
+        hintDisplay.textContent = "当前筛选条件下没有剩余词卡，可以清空记录、允许重复或更换筛选。";
+        return;
+      }
+
+      const index = Math.floor(Math.random() * currentPool.length);
+      const selected = currentPool[index];
+
+      wordDisplay.textContent = selected.text;
+      hintDisplay.textContent = `${selected.category} · ${selected.difficulty}`;
+      categoryBadge.textContent = `分类：${selected.category}`;
+      difficultyBadge.textContent = `难度：${selected.difficulty}`;
+
+      drawn.unshift(selected);
+      renderHistory();
+      refreshPool();
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = "";
+      if (drawn.length === 0) {
+        const p = document.createElement("p");
+        p.className = "empty";
+        p.textContent = "还没有抽取记录。";
+        historyList.appendChild(p);
+        return;
+      }
+
+      drawn.forEach(item => {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = `${item.text}｜${item.category}｜${item.difficulty}`;
+        historyList.appendChild(chip);
+      });
+    }
+
+    function resetDrawn() {
+      drawn = [];
+      wordDisplay.textContent = "准备开始";
+      hintDisplay.textContent = "点击下方按钮抽取第一个词卡";
+      renderHistory();
+      refreshPool();
+    }
+
+    function addCustomWords() {
+      const raw = customWords.value.trim();
+      if (!raw) return;
+
+      const items = raw
+        .split(/[\n,，、;；]+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      const existing = new Set(words.map(w => w.text));
+      items.forEach(text => {
+        if (!existing.has(text)) {
+          words.push({ text, category: "自定义", difficulty: "中等" });
+          existing.add(text);
+        }
+      });
+
+      customWords.value = "";
+      initCategories();
+      categorySelect.value = "自定义";
+      refreshPool();
+      wordDisplay.textContent = "已加入";
+      hintDisplay.textContent = `新增 ${items.length} 个自定义词，已切换到自定义分类。`;
+    }
+
+    function setTimerDisplay() {
+      timerDisplay.textContent = timeLeft;
+    }
+
+    function resetTimer() {
+      clearInterval(timer);
+      timer = null;
+      const value = Number(secondsInput.value);
+      timeLeft = Number.isFinite(value) && value > 0 ? value : 60;
+      setTimerDisplay();
+    }
+
+    function startTimer() {
+      if (timer) return;
+      if (timeLeft <= 0) resetTimer();
+
+      timer = setInterval(() => {
+        timeLeft -= 1;
+        setTimerDisplay();
+
+        if (timeLeft <= 0) {
+          clearInterval(timer);
+          timer = null;
+          timerDisplay.textContent = "结束";
+        }
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      clearInterval(timer);
+      timer = null;
+    }
+
+    document.getElementById("drawBtn").addEventListener("click", drawWord);
+    document.getElementById("skipBtn").addEventListener("click", drawWord);
+    document.getElementById("resetBtn").addEventListener("click", resetDrawn);
+    document.getElementById("addCustomBtn").addEventListener("click", addCustomWords);
+    document.getElementById("startTimerBtn").addEventListener("click", startTimer);
+    document.getElementById("pauseTimerBtn").addEventListener("click", pauseTimer);
+    document.getElementById("resetTimerBtn").addEventListener("click", resetTimer);
+
+    categorySelect.addEventListener("change", refreshPool);
+    difficultySelect.addEventListener("change", refreshPool);
+    modeSelect.addEventListener("change", refreshPool);
+    secondsInput.addEventListener("change", resetTimer);
+
+    document.addEventListener("keydown", (event) => {
+      if (event.code === "Space") {
+        event.preventDefault();
+        drawWord();
+      }
+      if (event.key.toLowerCase() === "r") {
+        resetDrawn();
+      }
+      if (event.key.toLowerCase() === "t") {
+        startTimer();
+      }
+    });
+
+    initCategories();
+    resetTimer();
+    refreshPool();
+  </script>
+</body>
+</html>
